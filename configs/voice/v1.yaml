@@ -1,0 +1,49 @@
+industry: voice
+label: Voice agent
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  llm_input_tokens: {label: LLM input tokens, kind: infra, unit: tokens, rate: 3.0e-06}
+  llm_output_tokens: {label: LLM output tokens, kind: infra, unit: tokens, rate: 1.5e-05}
+  call_minutes: {label: Phone and speech minutes, kind: infra, unit: minutes, rate: 0.065}
+  agent_minutes: {label: Human agent time, kind: labour, unit: minutes, rate: 0.5}
+shared_pools:
+  platform: {label: Platform and hosting bill, kind: infra, monthly: 380, allocate_by: call_minutes}
+loop: {min_repeats: 3, similarity: 0.45}
+transaction_types:
+  inbound_call:
+    label: Inbound call
+    outcomes:
+    - code: misheard
+      label: Wrong action taken
+      class: wrong
+      settles: true
+      when: {signal: reopened, is: true}
+      penalty: {fixed: 9}
+    - code: looped
+      label: Caller repeated themselves
+      class: looped
+      when: {signal: engine.looped, is: true}
+      penalty: {fixed: 5, rate: 2, of: engine.repeats, cap: 16}
+    - code: failed
+      label: Call dropped
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 6}
+    - code: resolved
+      label: Resolved on the call
+      class: success
+      when: {signal: resolved, is: true}
+      value: {fixed: 6.5}
+    - code: unanswered
+      label: No answer
+      class: no_answer
+      when: {signal: resolved, is: false}
+      penalty: {fixed: 5}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}

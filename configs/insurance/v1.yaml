@@ -1,0 +1,73 @@
+industry: insurance
+label: Insurance claims
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  llm_input_tokens: {label: LLM input tokens, kind: infra, unit: tokens, rate: 3.0e-06}
+  llm_output_tokens: {label: LLM output tokens, kind: infra, unit: tokens, rate: 1.5e-05}
+  compute_seconds: {label: Compute time, kind: infra, unit: seconds, rate: 0.00012}
+  adjuster_minutes: {label: Adjuster time, kind: labour, unit: minutes, rate: 0.85}
+  document_pages: {label: Document reading, kind: infra, unit: pages, rate: 0.012}
+shared_pools:
+  platform: {label: Platform and hosting bill, kind: infra, monthly: 1800, allocate_by: compute_seconds}
+transaction_types:
+  claim_intake:
+    label: Claim intake
+    outcomes:
+    - code: rework
+      label: Registered wrongly, redone
+      class: wrong
+      settles: true
+      when: {signal: overturned, is: true}
+      penalty: {fixed: 35}
+    - code: failed
+      label: System error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 12}
+    - code: registered
+      label: Claim registered
+      class: success
+      when: {signal: decided, is: true}
+      value: {fixed: 24}
+    - code: stalled
+      label: No decision
+      class: no_answer
+      when: {signal: decided, is: false}
+      penalty: {fixed: 18}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}
+  claim_decision:
+    label: Claim decision
+    outcomes:
+    - code: overturned
+      label: Decision overturned
+      class: wrong
+      settles: true
+      when: {signal: overturned, is: true}
+      penalty: {fixed: 60, rate: 0.04, of: amount, cap: 400}
+    - code: failed
+      label: System error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 20}
+    - code: correct
+      label: Decision held
+      class: success
+      when: {signal: decided, is: true}
+      value: {fixed: 68}
+    - code: stalled
+      label: No decision in time
+      class: no_answer
+      when: {signal: decided, is: false}
+      penalty: {fixed: 45}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}

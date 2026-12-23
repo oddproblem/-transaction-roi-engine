@@ -1,0 +1,83 @@
+industry: chatbot
+label: Support chatbot
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  llm_input_tokens: {label: LLM input tokens, kind: infra, unit: tokens, rate: 3.0e-06}
+  llm_output_tokens: {label: LLM output tokens, kind: infra, unit: tokens, rate: 1.5e-05}
+  compute_seconds: {label: Compute time, kind: infra, unit: seconds, rate: 0.00012}
+  agent_minutes: {label: Human agent time, kind: labour, unit: minutes, rate: 0.42}
+shared_pools:
+  platform: {label: Platform and hosting bill, kind: infra, monthly: 450, allocate_by: compute_seconds}
+loop: {min_repeats: 3, similarity: 0.45}
+transaction_types:
+  order_status:
+    label: Order status question
+    outcomes:
+    - code: wrong_answer
+      label: Wrong answer given
+      class: wrong
+      settles: true
+      when: {signal: reopened, is: true}
+      penalty: {fixed: 5}
+    - code: looped
+      label: Same question asked again
+      class: looped
+      when: {signal: engine.looped, is: true}
+      penalty: {fixed: 4, rate: 2, of: engine.repeats, cap: 14}
+    - code: failed
+      label: Bot failed
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 2.5}
+    - code: answered
+      label: Answered
+      class: success
+      when: {signal: resolved, is: true}
+      value: {fixed: 4.5}
+    - code: unanswered
+      label: No answer
+      class: no_answer
+      when: {signal: resolved, is: false}
+      penalty: {fixed: 3}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}
+  refund_request:
+    label: Refund request
+    outcomes:
+    - code: wrong_refund
+      label: Wrong refund
+      class: wrong
+      settles: true
+      when: {signal: reopened, is: true}
+      penalty: {fixed: 5, rate: 0.5, of: amount, cap: 25}
+    - code: looped
+      label: Same question asked again
+      class: looped
+      when: {signal: engine.looped, is: true}
+      penalty: {fixed: 4, rate: 2, of: engine.repeats, cap: 14}
+    - code: failed
+      label: Bot failed
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 4}
+    - code: refund_done
+      label: Refund handled
+      class: success
+      when: {signal: resolved, is: true}
+      value: {fixed: 7}
+    - code: unanswered
+      label: No answer
+      class: no_answer
+      when: {signal: resolved, is: false}
+      penalty: {fixed: 5}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}

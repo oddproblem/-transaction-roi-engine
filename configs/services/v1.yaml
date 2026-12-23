@@ -1,0 +1,44 @@
+industry: services
+label: Professional services
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  llm_input_tokens: {label: LLM input tokens, kind: infra, unit: tokens, rate: 3.0e-06}
+  llm_output_tokens: {label: LLM output tokens, kind: infra, unit: tokens, rate: 1.5e-05}
+  consultant_minutes: {label: Consultant time, kind: labour, unit: minutes, rate: 1.6}
+  reviewer_minutes: {label: Reviewer time, kind: labour, unit: minutes, rate: 2.4}
+shared_pools:
+  tools: {label: Software licences, kind: infra, monthly: 2100, allocate_by: consultant_minutes}
+transaction_types:
+  deliverable:
+    label: Client deliverable
+    outcomes:
+    - code: redo
+      label: Sent back for rework
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      value: {rate: 1, of: amount}
+      penalty: {fixed: 80, rate: 0.35, of: amount}
+    - code: failed
+      label: Draft lost or tool failure
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 60}
+    - code: accepted
+      label: Accepted
+      class: success
+      when: {signal: completed, is: true}
+      value: {rate: 1, of: amount}
+    - code: late
+      label: Not delivered
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 120}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}

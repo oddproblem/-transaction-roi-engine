@@ -1,0 +1,71 @@
+industry: supply_chain
+label: Supply chain
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  compute_seconds: {label: Compute time, kind: infra, unit: seconds, rate: 0.00012}
+  planner_minutes: {label: Planner time, kind: labour, unit: minutes, rate: 0.6}
+  scans: {label: Barcode scans, kind: infra, unit: scans, rate: 0.002}
+shared_pools:
+  platform: {label: Platform and hosting bill, kind: infra, monthly: 1300, allocate_by: compute_seconds}
+transaction_types:
+  shipment:
+    label: Shipment
+    outcomes:
+    - code: misrouted
+      label: Sent to the wrong place
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      penalty: {fixed: 45, rate: 0.05, of: amount, cap: 250}
+    - code: failed
+      label: Label or system error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 20}
+    - code: on_time
+      label: Delivered as promised
+      class: success
+      when: {signal: completed, is: true}
+      value: {fixed: 6, rate: 0.03, of: amount, cap: 90}
+    - code: stuck
+      label: No movement
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 28}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}
+  purchase_order:
+    label: Purchase order
+    outcomes:
+    - code: mismatch
+      label: Quantity or price wrong
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      penalty: {fixed: 55}
+    - code: failed
+      label: System error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 14}
+    - code: matched
+      label: Order matched
+      class: success
+      when: {signal: completed, is: true}
+      value: {fixed: 22}
+    - code: open
+      label: Never confirmed
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 18}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}

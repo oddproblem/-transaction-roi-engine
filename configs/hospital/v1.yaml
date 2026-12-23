@@ -1,0 +1,71 @@
+industry: hospital
+label: Hospital administration
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  compute_seconds: {label: Compute time, kind: infra, unit: seconds, rate: 0.00012}
+  clerk_minutes: {label: Front desk time, kind: labour, unit: minutes, rate: 0.38}
+  sms: {label: Text messages, kind: infra, unit: messages, rate: 0.008}
+shared_pools:
+  platform: {label: Platform and hosting bill, kind: infra, monthly: 900, allocate_by: compute_seconds}
+transaction_types:
+  appointment:
+    label: Appointment booking
+    outcomes:
+    - code: wrong_slot
+      label: Wrong doctor or slot
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      penalty: {fixed: 30}
+    - code: failed
+      label: Booking error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 9}
+    - code: attended
+      label: Booked and attended
+      class: success
+      when: {signal: completed, is: true}
+      value: {fixed: 18}
+    - code: no_booking
+      label: No booking made
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 12}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}
+  discharge_billing:
+    label: Discharge billing
+    outcomes:
+    - code: rejected
+      label: Bill rejected by insurer
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      penalty: {fixed: 25, rate: 0.02, of: amount, cap: 200}
+    - code: failed
+      label: System error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 15}
+    - code: clean
+      label: Bill accepted
+      class: success
+      when: {signal: completed, is: true}
+      value: {fixed: 40}
+    - code: pending
+      label: Bill not raised
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 20}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transaction ROI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b0d12;--mute:#5a6072;--line:#d9ddea;--zone:#eef2ff;--blue:#1240e0;--bad:#c62f1d;--good:#0b7a4b;--bg:#fff}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}h1{font-size:clamp(28px,3.4vw,42px);max-width:24ch}h2{font-size:21px;margin-bottom:14px}
+.w{max-width:1240px;margin:auto;padding:0 20px}header{background:var(--blue);color:#fff}header .w{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding-block:12px}
+header b{font:600 18px "Space Grotesk",sans-serif;margin-right:auto}nav{display:flex;gap:4px;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit}nav button{background:none;border:0;color:#fff;padding:10px 14px;min-height:44px;cursor:pointer;border-radius:6px}nav button[aria-current=true]{background:#fff;color:var(--blue);font-weight:600}
+select,input{min-height:44px;border:1px solid #b9c0d6;border-radius:6px;background:#fff;color:var(--ink);padding:0 12px}
+.act{background:var(--blue);color:#fff;border:0;border-radius:6px;min-height:44px;padding:0 18px;font-weight:600;cursor:pointer}.act.q{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+:focus-visible{outline:3px solid #ffb300;outline-offset:2px}main.w{padding-block:28px 60px}[hidden]{display:none!important}.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:26px}.bar label{color:var(--mute);display:flex;gap:8px;align-items:center}
+.zone{background:var(--zone);padding:24px;margin-top:22px;border-radius:8px}.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:end}
+.fall{display:grid;gap:7px}.fall div{display:grid;grid-template-columns:120px minmax(0,1fr) 96px;gap:12px;align-items:center}.fall i{display:block;height:24px;border-radius:2px;position:relative}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big{display:flex;gap:36px;flex-wrap:wrap;margin-top:24px}.big p{margin:0;color:var(--mute)}.big strong{display:block;font:600 34px/1.1 "Space Grotesk",sans-serif;color:var(--ink)}
+.neg{color:var(--bad)!important}.pos{color:var(--good)!important}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tabs button{border:1px solid #b9c0d6;background:#fff;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th{font-weight:500;color:var(--mute);text-align:left;font-size:14px}th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}th.num{text-align:right}tr.go{cursor:pointer}tr.go:hover{background:#f5f7ff}
+.tag{display:inline-block;padding:2px 9px;border-radius:4px;font-size:14px;background:#e6e9f3;white-space:nowrap}.tag.success{background:#d7f1e4;color:#075a37}.tag.wrong,.tag.looped{background:#fbdcd7;color:#8f1d0f}.tag.errored,.tag.no_answer{background:#ffeec2;color:#6b4a00}
+svg{display:block;width:100%}svg text{font:13px Inter,sans-serif;fill:var(--mute)}
+dialog{border:0;border-radius:10px;padding:0;width:min(720px,94vw);max-height:92vh;box-shadow:0 24px 70px #0b0d1255}dialog::backdrop{background:#0b0d1288}.rc{padding:26px}.rc header{all:unset;display:flex;gap:12px;align-items:start}.rc header h2{flex:1}
+.sum td{border:0;padding:5px 0}.sum tr:last-child td{border-top:2px solid var(--ink);font-weight:600;font-size:18px;padding-top:10px}
+textarea{width:100%;height:440px;font:14px/1.5 ui-monospace,Consolas,monospace;border:1px solid #b9c0d6;border-radius:6px;padding:14px}.note{color:var(--mute);max-width:72ch}.err{color:var(--bad);white-space:pre-wrap}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}.fall div{grid-template-columns:86px minmax(0,1fr) 80px}}
+</style></head><body>
+<header><div class="w"><b>Transaction ROI</b><nav id="nav"></nav></div></header>
+<main class="w"><div class="bar" id="filters"><label>Operation <select id="ind"></select></label><label>From <input type="date" id="start"></label><label>To <input type="date" id="end"></label></div><div id="view" aria-live="polite"></div>
+<p class="note" style="margin-top:34px">Demo data: 30 days of invented transactions. Rates and penalties are examples set in the config files.</p></main>
+<dialog id="dlg"></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const usd=(n,d=Math.abs(n)<10?2:0)=>(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=n=>n==null?'n/a':(n<0?'−':'')+Math.abs(n*100).toFixed(0)+'%',sg=n=>n<0?'neg':'pos';
+const OUT={success:'Success',wrong:'Wrong',looped:'Looped',errored:'Errored',no_answer:'No answer'};
+const DIM={industry:'Operation',journey:'Journey',channel:'Channel',team:'Team',type_label:'Transaction type',outcome:'Outcome',week:'Week'};
+const S={view:'overview',by:'channel',cfgs:[],outcome:'',draft:null};
+const api=async(p,o)=>{const r=await fetch('/api/'+p,o),j=await r.json();if(!r.ok)throw Error(typeof j.detail=='string'?j.detail:JSON.stringify(j.detail));return j};
+const q=x=>new URLSearchParams(Object.entries({industry:$('ind').value,start:$('start').value,end:$('end').value,...x}).filter(e=>e[1]));
+const NAV={overview:'Overview',transactions:'Transactions',review:'Needs review',config:'Try a change',quality:'How accurate'};
+const nav=()=>{$('nav').innerHTML=Object.entries(NAV).map(([k,v])=>`<button data-v="${k}" aria-current="${S.view==k}">${v}</button>`).join('');$('filters').hidden=S.view=='quality'};
+const tot=rows=>rows.reduce((a,r)=>{for(const k of['count','bad','infra','labour','cost','waste','value','penalty','net'])a[k]=(a[k]||0)+r[k];return a},{});
+const VIEWS={
+async overview(){
+  if(!$('ind').value&&S.by=='channel')S.by='industry';
+  const[rows,outs,days]=await Promise.all([api('rollup?'+q({by:S.by})),api('rollup?'+q({by:'outcome'})),api('rollup?'+q({by:'day'}))]);
+  if(!rows.length)return'<h1>No transactions in this range</h1>';
+  const t=tot(outs),name=$('ind').selectedOptions[0].text,worst=outs.filter(o=>o.key!='success').sort((a,b)=>a.net-b.net)[0];
+  const base=Math.min(0,t.net),m=(t.value-base)||1;let x=0;
+  const step=(l,v,c)=>{const lo=(v>=0?0:x+v)-base,off=Math.abs(v);x+=v;return`<div><span>${l}</span><span style="position:relative;height:24px"><i style="position:absolute;left:${lo/m*100}%;width:${Math.max(.5,(off>0?off:0)/m*100)}%;background:${c}"></i></span><span class="num ${v<0?'neg':''}">${usd(v,0)}</span></div>`};
+  const max=Math.max(...rows.map(r=>Math.abs(r.net)));
+  return`<div class="two"><div><h1>${esc(name)} ${t.net<0?'lost':'returned'} ${usd(Math.abs(t.net),0)} net. ${worst?OUT[worst.key]+' outcomes took back '+usd(-worst.net,0)+'.':''}</h1>
+  <div class="big"><p><strong class="${sg(t.net)}">${pct(t.net/t.cost)}</strong>ROI on cost</p><p><strong>${usd(t.cost/t.count,2)}</strong>cost per transaction</p><p><strong>${pct(1-t.bad/t.count)}</strong>ended in success</p><p><strong>${usd(t.waste)}</strong>direct cost wasted</p></div></div>
+  <div class="fall">${step('Value',t.value,'#1240e0')}${step('Infrastructure',-t.infra,'#8d9bd8')}${step('Labour',-t.labour,'#8d9bd8')}${step('Penalties',-t.penalty,'#c62f1d')}<div><b>Net</b><span></span><b class="num ${sg(t.net)}">${usd(t.net,0)}</b></div></div></div>
+  <section class="zone"><h2>Where the return comes from</h2><div class="tabs">${Object.entries(DIM).filter(d=>d[0]!='industry'||!$('ind').value).map(([k,v])=>`<button data-by="${k}" aria-pressed="${S.by==k}">${v}</button>`).join('')}</div>
+  <div class="scroll"><table><tr><th>${DIM[S.by]}<th class="num">Count<th class="num">Cost<th class="num">Value<th class="num">Penalties<th class="num">Net<th style="width:22%"><th class="num">ROI</tr>${rows.map(r=>`<tr><td>${esc(S.by=='outcome'?OUT[r.key]:S.by=='industry'?S.cfgs.find(c=>c.industry==r.key)?.label:r.key)}<td class="num">${r.count}<td class="num">${usd(r.cost)}<td class="num">${usd(r.value)}<td class="num">${usd(r.penalty)}<td class="num ${sg(r.net)}">${usd(r.net)}<td><i style="display:block;height:14px;width:${Math.abs(r.net)/max*50}%;margin-left:${r.net<0?50-Math.abs(r.net)/max*50:50}%;background:${r.net<0?'#c62f1d':'#1240e0'}"></i><td class="num">${pct(r.roi)}</tr>`).join('')}</table></div></section>
+  <section style="margin-top:34px"><h2>Net return per day</h2><svg id="days" height="190" role="img" aria-label="Net return per day" data-d='${JSON.stringify(days.map(d=>[d.key,+d.net.toFixed(2)]))}'></svg></section>`},
+async transactions(rev){
+  const d=await api('transactions?'+q({outcome:S.outcome,review:rev?'true':''}));
+  return`<h1>${rev?`${d.total} transactions need a person to look`:`${d.total} transactions, biggest losses first`}</h1><p class="note">${rev?'Either two rules disagree, such as a chatbot that marked a repeated question as resolved, or no rule matched.':'Select a row to see its receipt.'}</p>
+  <div class="tabs">${['',...Object.keys(OUT)].map(o=>`<button data-out="${o}" aria-pressed="${S.outcome==o}">${o?OUT[o]:'All outcomes'}</button>`).join('')}</div>
+  <div class="scroll"><table><tr><th>Transaction<th>Type<th>Channel<th>Outcome${rev?'<th>Why':''}<th class="num">Cost<th class="num">Value<th class="num">Penalty<th class="num">Net</tr>${d.rows.map(r=>`<tr class="go" tabindex="0" data-tx="${esc(r.id)}"><td>${esc(r.id)}<td>${esc(r.type_label)}<td>${esc(r.channel)}<td><span class="tag ${r.outcome}">${OUT[r.outcome]}</span>${rev?`<td>${esc(r.review)}`:''}<td class="num">${usd(r.cost,2)}<td class="num">${usd(r.value,2)}<td class="num">${usd(r.penalty,2)}<td class="num ${sg(r.net)}">${usd(r.net,2)}</tr>`).join('')}</table></div>${d.total>d.rows.length?`<p class="note">Showing the first ${d.rows.length}.</p>`:''}`},
+review(){return VIEWS.transactions(true)},
+async config(){
+  const ind=$('ind').value||S.cfgs[0].industry;$('ind').value=ind;const c=S.cfgs.find(c=>c.industry==ind),last=c.versions.at(-1);
+  return`<h1>What if a rate or penalty changed?</h1><p class="note">Edit the rules for ${esc(c.label)} and reprice the same 30 days with the latest version and with your change. Nothing is saved. Real changes are added as a new version with a start date, so old receipts keep their old prices.</p>
+  <div class="two" style="align-items:start;margin-top:18px"><div><textarea id="yaml" spellcheck="false" aria-label="Configuration">${esc(S.draft?.ind==ind?S.draft.text:last.yaml)}</textarea><p style="display:flex;gap:10px"><button class="act" id="try">Reprice history</button><button class="act q" id="reset">Reset</button></p></div>
+  <div><div id="cmp"></div><h2>Versions</h2><table>${c.versions.map(v=>`<tr><td><b>v${v.version}</b><td>from ${esc(v.effective_from)}<td>${esc(v.note)}</tr>`).join('')}</table></div></div>`},
+async quality(){
+  const s=await api('quality');if(!s)return'<h1>No labelled data loaded</h1>';const K=Object.keys(OUT);
+  return`<h1>${(s.accuracy*100).toFixed(1)}% of outcomes match the hidden truth</h1><p class="note">The demo data keeps each transaction's true outcome aside, and the engine never sees it. This measures the rules on invented data. It is not a claim about real traffic, where you would label a random sample each week and track the same table.</p>
+  <section class="zone"><h2>What really happened, against what the engine said</h2><div class="scroll"><table><tr><th>Truth<th class="num">${K.map(k=>OUT[k]).join('<th class="num">')}<th class="num">Found</tr>${K.map(t=>`<tr><td><b>${OUT[t]}</b>${K.map(p=>`<td class="num" ${t==p?'style="font-weight:600"':s.table[t][p]?'style="color:var(--bad)"':''}>${s.table[t][p]}`).join('')}<td class="num">${pct(s.per_outcome[t].recall)}</tr>`).join('')}</table></div></section>
+  <p class="note" style="margin-top:20px"><b>Where it misses.</b> Wrong outcomes that nobody reports still look like successes. Loops are missed when the person rephrases completely, and sometimes flagged when someone repeats once or twice and is then helped.</p>`}};
+const draw=()=>{const s=$('days');if(!s)return;const d=JSON.parse(s.dataset.d),W=s.clientWidth,H=190,hi=Math.max(0,...d.map(x=>x[1])),lo=Math.min(0,...d.map(x=>x[1])),y=v=>12+(hi-v)/((hi-lo)||1)*(H-40),bw=W/d.length;
+  s.innerHTML=d.map(([k,v],i)=>`<rect x="${i*bw+1}" width="${Math.max(1,bw-3)}" y="${Math.min(y(v),y(0))}" height="${Math.max(1,Math.abs(y(v)-y(0)))}" fill="${v<0?'#c62f1d':'#1240e0'}"><title>${k}: ${usd(v)}</title></rect>${i%Math.ceil(d.length/(W/90))==0?`<text x="${i*bw}" y="${H-4}">${new Date(k+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`:''}`).join('')};
+const show=async()=>{nav();const v=S.view;try{const h=await VIEWS[v]();if(v==S.view){$('view').innerHTML=h;draw()}}catch(e){$('view').innerHTML=`<p class="err">${esc(e.message)}</p>`}};
+const receipt=async id=>{const h=await api('transactions/'+encodeURIComponent(id)),r=h.at(-1),seen=h.filter((x,i)=>!i||x.reason!='Shared cost re-split');
+  const row=(a,b,c='')=>`<tr><td>${a}<td class="num ${c}">${b}</tr>`,f=n=>usd(n,Math.abs(n)<.1&&n?4:2),n=x=>x>=100?Math.round(x).toLocaleString():(+x.toFixed(x<1?3:1));
+  $('dlg').innerHTML=`<div class="rc"><header><h2>${esc(r.id)}<br><span class="note" style="font:400 16px Inter,sans-serif">${esc(r.type_label)} · ${esc(r.channel)} · ${esc(r.team)} · ${esc(r.at.replace('T',' ').slice(0,16))}</span></h2><button class="act q" id="x">Close</button></header>
+  <p><span class="tag ${r.outcome}">${OUT[r.outcome]}</span> ${esc(r.outcome_label)}<br><span class="note">Because ${esc(r.because)}. Priced with config v${r.config_version}.${r.review?' '+esc(r.review)+'.':''}</span></p>
+  <div class="scroll"><table><tr><th>Cost line<th class="num">Used<th class="num">Rate<th class="num">Amount</tr>${r.lines.map(l=>`<tr><td>${esc(l.label)}<td class="num">${l.shared?(l.qty*100).toFixed(1)+'% of day':n(l.qty)+' '+esc(l.unit)}<td class="num">${l.shared?usd(l.rate,2)+' a day':'$'+l.rate.toLocaleString('en-US',{maximumFractionDigits:7})}<td class="num">${f(l.amount)}</tr>`).join('')}</table></div>
+  <table class="sum" style="margin-top:16px">${row('Value of this outcome',f(r.value))}${row('Penalty for this outcome',f(-r.penalty),r.penalty?'neg':'')}${row('Infrastructure',f(-r.infra))}${row('Labour',f(-r.labour))}${row(`Net return (ROI ${pct(r.roi)})`,f(r.net),sg(r.net))}</table>${r.waste>0?`<p class="note">${f(r.waste)} of the direct cost was wasted on failed steps, retries or repeats.</p>`:''}
+  ${seen.length>1?`<h3 style="margin:18px 0 6px">History</h3><table>${seen.map(x=>`<tr><td>${esc(x.reason)}<td><span class="tag ${x.outcome}">${OUT[x.outcome]}</span><td class="num">${f(x.net)}</tr>`).join('')}</table>`:''}</div>`;$('dlg').showModal()};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-v],[data-by],[data-out],[data-tx],#x,#try,#reset');if(!b)return;const d=b.dataset;
+  if(d.v){S.view=d.v;S.outcome='';show()}else if(d.by){S.by=d.by;show()}else if('out'in d){S.outcome=d.out;show()}else if(d.tx)receipt(d.tx);else if(b.id=='x')$('dlg').close();else if(b.id=='reset'){S.draft=null;show()}
+  else{S.draft={ind:$('ind').value,text:$('yaml').value};$('cmp').innerHTML='<p>Repricing…</p>';try{const r=await api('what-if?'+q({industry:''}),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({yaml:$('yaml').value})}),a=r.now[0],z=r.draft[0];
+   $('cmp').innerHTML=`<div class="zone" style="margin:0 0 24px"><h2>${z.net>=a.net?'Better':'Worse'} by ${usd(Math.abs(z.net-a.net))}</h2><table><tr><th><th class="num">Latest version<th class="num">Your change</tr>${[['Cost','cost'],['Value','value'],['Penalties','penalty'],['Net','net']].map(([l,k])=>`<tr><td>${l}<td class="num">${usd(a[k])}<td class="num">${usd(z[k])}</tr>`).join('')}<tr><td>ROI<td class="num">${pct(a.roi)}<td class="num">${pct(z.roi)}</tr><tr><td>Outcomes changed<td><td class="num">${r.outcomes_changed}</tr></table></div>`}catch(x){$('cmp').innerHTML=`<p class="err">${esc(x.message)}</p>`}}});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.tx)receipt(e.target.dataset.tx)});
+for(const i of['ind','start','end'])$(i).addEventListener('change',()=>{if(i=='ind'){S.by=$('ind').value?'channel':'industry';S.draft=null}show()});
+new ResizeObserver(draw).observe($('view'));
+api('configs').then(c=>{S.cfgs=c;$('ind').innerHTML='<option value="">All operations</option>'+c.map(x=>`<option value="${x.industry}">${esc(x.label)}</option>`).join('');$('ind').value='chatbot';show()});
+}
+</script></body></html>

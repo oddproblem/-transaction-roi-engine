@@ -1,0 +1,71 @@
+industry: ecommerce
+label: Online store
+version: 1
+effective_from: '2026-11-01'
+currency: USD
+note: First version
+cost_drivers:
+  compute_seconds: {label: Compute time, kind: infra, unit: seconds, rate: 0.00012}
+  api_calls: {label: Paid API calls, kind: infra, unit: calls, rate: 0.0004}
+  support_minutes: {label: Support time, kind: labour, unit: minutes, rate: 0.4}
+shared_pools:
+  platform: {label: Platform and hosting bill, kind: infra, monthly: 700, allocate_by: compute_seconds}
+transaction_types:
+  add_to_cart:
+    label: Add to cart
+    outcomes:
+    - code: wrong_item
+      label: Wrong price or item
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      penalty: {fixed: 5}
+    - code: failed
+      label: Page error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {fixed: 1.5}
+    - code: added
+      label: Item added
+      class: success
+      when: {signal: completed, is: true}
+      value: {rate: 0.03, of: amount, cap: 12}
+    - code: abandoned
+      label: Nothing happened
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 0.5}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}
+  checkout:
+    label: Checkout
+    outcomes:
+    - code: wrong_order
+      label: Order corrected or returned
+      class: wrong
+      settles: true
+      when: {signal: corrected, is: true}
+      penalty: {fixed: 8, rate: 0.1, of: amount}
+    - code: failed
+      label: Payment error
+      class: errored
+      when: {signal: engine.last_step_failed, is: true}
+      penalty: {rate: 0.06, of: amount}
+    - code: paid
+      label: Order paid
+      class: success
+      when: {signal: completed, is: true}
+      value: {rate: 0.14, of: amount}
+    - code: abandoned
+      label: Left before paying
+      class: no_answer
+      when: {signal: completed, is: false}
+      penalty: {fixed: 2}
+    otherwise:
+      code: unknown
+      label: Ended with no recorded result
+      class: no_answer
+      penalty: {fixed: 1}
